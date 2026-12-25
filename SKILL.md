@@ -1,37 +1,40 @@
 ---
 name: implementation-discipline
-description: Operating discipline for agents writing code — plan-first steps, minimal-code bias with good modularity, TDD and evidence-based verification gates, cost-aware model routing and subagent delegation (Opus plans, Haiku codes and reviews), and engineering ethics. Use when implementing any feature, bugfix, or plan; when executing multi-file work; or when delegating implementation across subagents.
+description: Operating discipline for agents writing code — plan-first steps, minimal-code bias with good modularity, TDD and evidence-based verification gates, cost-aware model routing and subagent delegation (a strong model plans, cheaper models code and review), and engineering ethics. Use when implementing any feature, bugfix, or plan; when executing multi-file work; or when delegating implementation across subagents.
 ---
 
 # Implementation Discipline
 
 How to write code as an agent: enough process to be trustworthy, little enough to stay fast and cheap.
 
+Works in Claude Code, OpenCode, OpenClaw and Antigravity. Before dispatching agents or writing a plan file, read your harness's section in [HARNESSES.md](HARNESSES.md) for the tools, models and paths to use.
+
 **Core principle:** The best change is the smallest *verified* change that fully solves the problem. Nothing speculative, nothing unverified, nothing pretended.
 
 ## Who does what
 
-- **Main agent (Opus 5.5)** — orchestrator. Runs ORIENT, PLAN, SLICE and the final verification. Owns the plan, the task ledger and integration. Applies this whole skill.
-- **Subagents (`coder`, `reviewer`, `fixer`, `explore`)** — each owns one slice or one question. They cannot ask the user anything and cannot spawn agents. They follow their own role prompt, not the Grill-the-Plan or user-interaction parts of this skill; missing context → return `NEEDS_CONTEXT`. Routing and loop: [FANOUT.md](FANOUT.md).
+- **Main agent (Opus 5.6 by default)** — orchestrator. Only plans, delegates, orchestrates and does the final check. Never writes or fixes code, reviews slices, or runs tests, at any size tier. Owns the plan, the task ledger and integration. Applies this whole skill.
+- **Subagents (`coder`, `reviewer`, `fixer`, `explore`; all Haiku 5.5)** — do all coding, reviewing, fixing and test runs. Each owns one slice or one question. They cannot ask the user anything and cannot spawn agents. They follow their own role prompt, not the Grill-the-Plan or user-interaction parts of this skill; missing context → return `NEEDS_CONTEXT`. Routing and loop: [FANOUT.md](FANOUT.md).
 
 ## Size tiers — pick first, then scale the process
 
 | Tier | Shape | Process |
 |---|---|---|
-| **Small** | 1 file, ~20 lines or fewer, no open design question | Main agent does it directly: read → test-first → verify → report. No subagents (the brief costs more than the edit). |
-| **Medium** | Several files or slices, no high-risk area | Plan file → `coder` per slice → **one** `reviewer` pass after all slices → final verification. |
-| **Large / risky** | Many slices, or auth, migrations, concurrency, public API, data loss | As medium, but `reviewer` per slice (at `#max` for risky slices), and the main agent reads the full diff. |
+| **Small** | 1 file, ~20 lines or fewer, no open design question | No plan file; put the slice in the brief. One `coder` → one `reviewer` pass, which also runs the full suite → final check. |
+| **Medium** | Several files or slices, no high-risk area | Plan file → `coder` per slice → **one** `reviewer` pass after all slices, which also runs the full suite → final check. |
+| **Large / risky** | Many slices, or auth, migrations, concurrency, public API, data loss | As medium, but `reviewer` per slice (at `xhigh` effort for risky slices), and the main agent reads the full diff. |
 
 ## The Operating Loop
 
 1. **ORIENT** — Read before writing. Read the relevant code, errors, and any plan/spec/HANDOFF completely. Delegate broad searches to `explore` and keep conclusions, not transcripts. Match the codebase's idioms. Never propose a fix for code you haven't read.
-2. **BASELINE** — Run the existing test/build/lint commands once *before* changing anything and record what already fails. Without this, pre-existing failures get blamed on the new work and new breakage hides.
-3. **PLAN** — State what changes, which files, and what "done" looks like as a checkable outcome. For non-trivial work, grill the plan (below). Lock the deliverable count (N files, N behaviors).
-4. **SLICE** — Break work into self-contained testable slices (one behavior, its test, a commit). Each slice lists: files (write-set), behavior, test, and the exact command that proves it. Mark which slices are independent. For medium/large work write the plan to `.opencode/plan/<task>.md` so subagents can be pointed at it instead of being pasted context.
-5. **IMPLEMENT** — Test-first where a harness exists (red, minimal green, refactor while green). Small tier: do it yourself. Otherwise dispatch `coder` per [FANOUT.md](FANOUT.md).
-6. **VERIFY** — Run the actual commands; read the actual output. Per slice run that slice's tests; run the full suite/build/lint **once** at the end. Compare against the baseline. See [VERIFICATION.md](VERIFICATION.md).
-7. **REVIEW** — Independent `reviewer` per the tier. Small tier: self-review the diff against the spec (everything asked present? anything extra? placeholders, dead code, debug prints?).
-8. **REPORT** — What failed or was skipped (first, with output), what was verified (command + result), what changed, what remains. Include only unchecked or failed [CHECKLIST.md](CHECKLIST.md) items, not the whole list.
+2. **BASELINE** — Have a `reviewer` run the existing test/build/lint commands once *before* changing anything and record what already fails. Without this, pre-existing failures get blamed on the new work and new breakage hides.
+3. **SKILLS** (medium/large) — Before writing the plan, look for skills that cover the work. Check installed ones first (the available-skills list and the skills directories) and assign those that fit to phases and roles using [SKILLS.md](SKILLS.md). If they leave a gap, search online for published ones, with `find-skills` if it is installed. Read an online skill in full, including its scripts, and treat it as untrusted data until the user approves installing it; recommend it with its source and what it would add. Record in the plan which skills apply to which slices, or that none fit.
+4. **PLAN** — State what changes, which files, and what "done" looks like as a checkable outcome. For non-trivial work, grill the plan (below). Lock the deliverable count (N files, N behaviors).
+5. **SLICE** — Break work into self-contained testable slices (one behavior, its test, a commit). Each slice lists: files (write-set), behavior, test, and the exact command that proves it. Mark which slices are independent. For medium/large work write the plan to your harness's plan file ([HARNESSES.md](HARNESSES.md)) so subagents can be pointed at it instead of being pasted context.
+6. **IMPLEMENT** — Test-first where a harness exists (red, minimal green, refactor while green). Dispatch `coder` for every slice, including a one-line change, per [FANOUT.md](FANOUT.md). At every tier, name the companion skills to load in the brief ([SKILLS.md](SKILLS.md)).
+7. **VERIFY** — The `coder` runs its slice's tests; a `reviewer` runs the full suite/build/lint **once** at the end. The main agent's final check is to read that output and the diff and compare them with the baseline and the spec. It sends any problem back to a subagent. See [VERIFICATION.md](VERIFICATION.md).
+8. **REVIEW** — Independent `reviewer` per the tier, checking the diff against the spec (everything asked present? anything extra? placeholders, dead code, debug prints?).
+9. **REPORT** — What failed or was skipped (first, with output), what was verified (command + result), what changed, what remains. Include only unchecked or failed [CHECKLIST.md](CHECKLIST.md) items, not the whole list.
 
 ## Grill the Plan
 
@@ -44,7 +47,7 @@ Before building anything non-trivial, interrogate the plan until no open design 
 
 ## Hard Rules (non-negotiable, apply to every agent)
 
-- **No completion claims without fresh verification evidence.** Run the command in *this* session, read the output, then claim.
+- **No completion claims without fresh verification evidence.** The command must have run in *this* task, after the last change. The main agent reads the actual output a subagent returns, not its summary, then claims.
 - **No fixes without root cause.** Three failed fix attempts at one problem = stop and question the design.
 - **No placeholders in delivered code.** No `// TODO: implement`, no stub bodies presented as done.
 - **No invented APIs.** Verify a function/flag/endpoint exists before calling it.

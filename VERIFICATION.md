@@ -4,6 +4,8 @@
 
 ## The gate (run before ANY success statement)
 
+Subagents run the commands. The main agent does IDENTIFY, READ and COMPARE on the output they return, and sends the command back to a subagent if that output is missing or stale.
+
 ```
 1. IDENTIFY  what command proves this claim?
 2. RUN       the full command, fresh, in this session
@@ -17,9 +19,9 @@ Applies to every phrasing that implies success — "done", "fixed", "should be g
 
 ## Baseline first, full suite last
 
-- **Before any change:** run the repo's test/build/lint commands once and record what already fails. "New failure" is only meaningful against this baseline.
+- **Before any change:** a `reviewer` runs the repo's test/build/lint commands once and reports what already fails. "New failure" is only meaningful against this baseline.
 - **Per slice / per change:** run the targeted tests for that slice (red, then green).
-- **Once at the end:** run the full suite, build and lint a single time and compare with the baseline. Don't run the full suite after every slice; do re-run it after integrating parallel slices.
+- **Once at the end:** a `reviewer` runs the full suite, build and lint a single time; the main agent compares the output with the baseline. Don't run the full suite after every slice; do re-run it after integrating parallel slices.
 
 ## What each claim requires
 
@@ -30,7 +32,7 @@ Applies to every phrasing that implies success — "done", "fixed", "should be g
 | Bug fixed | original symptom re-tested: gone | code changed, fix assumed |
 | Regression test works | red–green proven: fails without fix, passes with | test passing once |
 | Lint/typecheck clean | full run: 0 errors | checking only edited files |
-| Subagent finished | reviewer APPROVE from its own test run + you ran the final suite (and read the diff for large/risky or fixer-touched slices) | the agent's "success" report |
+| Subagent finished | reviewer APPROVE from its own test run + you read the final suite's output (and the diff for large/risky or fixer-touched slices) | the agent's "success" report |
 | No regression | full suite compared with the recorded baseline | "tests pass" with no baseline |
 | Requirements met | line-by-line checklist vs the spec | "tests pass, so done" |
 | Perf improved | before/after measurement | reasoning about big-O |
@@ -66,7 +68,7 @@ Guidance:
 
 **Escalation rule:** after **3 failed fix attempts**, stop. The pattern — each fix reveals a new problem elsewhere — signals a wrong design, not a missing fourth patch. Question the architecture with the user before continuing: present the design branches you see, each with your recommended option — don't dump an undifferentiated list.
 
-For delegated slices the ladder is: coder → reviewer (2 rounds) → `fixer` → fresh reviewer → main agent → user. See [FANOUT.md](FANOUT.md). Subagents never ask the user; they return `BLOCKED` / `NEEDS_CONTEXT`.
+For delegated slices the ladder is: coder → reviewer (2 rounds) → `fixer` → fresh reviewer → main agent re-plans the slice, once → user. See [FANOUT.md](FANOUT.md). Subagents never ask the user; they return `BLOCKED` / `NEEDS_CONTEXT`.
 
 If investigation truly ends at "environmental/external": document what you ruled out, add handling (retry, timeout, clear error) and logging — but know that most "no root cause" verdicts are incomplete investigation.
 
